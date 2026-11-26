@@ -151,7 +151,7 @@ function load(){ try{ const s=localStorage.getItem(KEY); return s?JSON.parse(s):
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){ memStore=JSON.parse(JSON.stringify(S)); warn('Warning: this browser is not saving data. Do not close the app until the report is sent.'); } }
 
 // ---------- default price list (495 Price List Sept 2026) ----------
-const CATS=[['soft','Soft Drinks'],['wine','Wine'],['beer','Beer & Lager'],['na','Non-Alcoholic Specials'],['spirit','Spirits'],['food','Food'],['other','Other']];
+const CATS=[['food','Food'],['soft','Soft Drinks'],['wine','Wine'],['beer','Beer & Lager'],['na','Non-Alcoholic Specials'],['spirit','Spirits'],['other','Other']];
 const DEFAULT_ITEMS=[
  ['soft','Cola Zero / Max (Sugar Free)','Can',100],
  ['soft','Lemonade / 7 Up (Sugar Free)','Can',100],

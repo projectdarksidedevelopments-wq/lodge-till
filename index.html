@@ -179,6 +179,7 @@ function freshState(){
   return {
     title:'495 Lodge Bar',
     email:'croftjason@yahoo.co.uk',
+    w3key:'',
     cashCount:true,
     items:DEFAULT_ITEMS.map((r,i)=>({id:'i'+i,cat:r[0],name:r[1],unit:r[2],price:r[3],active:true})),
     priceLog:[],
@@ -197,6 +198,7 @@ function newSession(){
 let S=load()||freshState();
 if(!S.session) S.session=newSession();
 if(!S.order) S.order=[];
+if(S.w3key===undefined) S.w3key='';
 
 // ---------- helpers ----------
 const $=id=>document.getElementById(id);
@@ -327,7 +329,8 @@ function renderReport(){
     `<tr><td><b>Total</b></td><td></td><td class="n"><b>${gbp(sum.total)}</b></td></tr></table>`:'<div class="muted">No sales yet.</div>')+`</div>`;
   h+=cashBlock(sess,sum);
   h+=`<div class="card"><h2>Finish the night</h2>
-    <div class="row" style="margin-bottom:7px"><button class="b" id="rShare">Share CSV</button><button class="b" id="rEmail">Email report</button></div>
+    <button class="b ok" id="rSend" style="width:100%;margin-bottom:7px">Send report to ${esc(S.email||'email')}</button>
+    <div class="row" style="margin-bottom:7px"><button class="b" id="rShare">Share CSV</button><button class="b" id="rEmail">Email app</button></div>
     <div class="row" style="margin-bottom:7px"><button class="b ghost" id="rVoid" ${sum.count?'':'disabled'}>Void last sale</button></div>
     <button class="b acc" id="rClose" style="width:100%">End session &amp; start new</button>
     <p class="muted">Send the report first. Ending the session saves it to history, adds it to Stock used, and clears the till for next time.</p></div>`;
@@ -340,6 +343,7 @@ function renderReport(){
   const fl=$('inFloat'), ct=$('inCount');
   if(fl){ fl.onchange=()=>{ const p=toPence(fl.value); sess.float=isNaN(p)?null:p; save(); renderReport(); };
           ct.onchange=()=>{ const p=toPence(ct.value); sess.counted=isNaN(p)?null:p; save(); renderReport(); }; }
+  $('rSend').onclick=()=>sendDirect(sess);
   $('rShare').onclick=()=>shareCSV(sess);
   $('rEmail').onclick=()=>emailReport(sess);
   $('rVoid').onclick=voidLastSale;
@@ -396,8 +400,22 @@ function emailReport(sess){
   location.href=`mailto:${encodeURIComponent(S.email||'')}?subject=${subj}&body=${body}`;
   markSent(sess);
 }
+async function sendDirect(sess){
+  if(!S.w3key){ toast('Add the report key in Settings first'); return; }
+  if(!sess.sales.length&&!sess.voids.length){ toast('No sales to send'); return; }
+  const btn=$('rSend'); if(btn){ btn.disabled=true; btn.textContent='Sending…'; }
+  try{
+    const r=await fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({access_key:S.w3key,subject:`${S.title} bar report ${sess.id} – ${gbp(summarise(sess).total)}`,from_name:S.title,
+        message:reportText(sess)+'\n\n----- CSV (copy into a spreadsheet) -----\n'+csvOf(sess)})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.success){ markSent(sess); toast('Report sent ✓'); }
+    else { toast('Not sent: '+(j.message||('error '+r.status))); if(btn){btn.disabled=false;btn.textContent='Send report';} }
+  }catch(e){ toast('Not sent – no internet? Try again when you have signal'); if(btn){btn.disabled=false;btn.textContent='Send report';} }
+}
 function sendChooser(sess){
-  openSheet(`<h2>Send ${esc(sess.id)}</h2><div class="row" style="margin:10px 0"><button class="b" id="sc1">Share CSV</button><button class="b" id="sc2">Email report</button></div><button class="b ghost" style="width:100%" id="sc3">Close</button>`);
+  openSheet(`<h2>Send ${esc(sess.id)}</h2><button class="b ok" id="sc0" style="width:100%;margin-top:10px">Send report</button><div class="row" style="margin:10px 0"><button class="b" id="sc1">Share CSV</button><button class="b" id="sc2">Email report</button></div><button class="b ghost" style="width:100%" id="sc3">Close</button>`);
+  $('sc0').onclick=()=>{closeSheet();sendDirect(sess);};
   $('sc1').onclick=()=>{closeSheet();shareCSV(sess);}; $('sc2').onclick=()=>{closeSheet();emailReport(sess);}; $('sc3').onclick=closeSheet;
 }
 function closeSession(){
@@ -496,6 +514,7 @@ function renderSettings(){
   $('v-settings').innerHTML=`<div class="card"><h2>Settings</h2>
     <label>Bar name (shown on reports)</label><input id="sTitle" value="${esc(S.title)}">
     <label>Email reports to</label><input id="sEmail" type="email" inputmode="email" value="${esc(S.email)}" placeholder="name@example.com">
+    <label>Report key (from Web3Forms – sends reports without an email app)</label><input id="sKey" value="${esc(S.w3key||'')}" placeholder="paste access key" autocomplete="off">
     <label style="display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--text)"><input type="checkbox" id="sCash" ${S.cashCount?'checked':''} style="width:24px;height:24px"> Include cash count (float and counted cash)</label>
     <button class="b ok" id="sSave" style="width:100%;margin-top:12px">Save</button></div>
   <div class="card"><h2>Backup</h2><p class="muted">Everything is stored on this phone only. Make a backup now and then, or before changing phone.</p>
@@ -503,7 +522,7 @@ function renderSettings(){
     <input type="file" id="bkFile" accept=".json,application/json" style="display:none"></div>
   <div class="card"><h2>Reset</h2><p class="muted">Restores the September 2026 price list and wipes all sessions and history.</p>
     <button class="b bad" id="wipe" style="width:100%">Wipe everything</button></div>`;
-  $('sSave').onclick=()=>{ S.title=$('sTitle').value.trim()||'Lodge Bar'; S.email=$('sEmail').value.trim(); S.cashCount=$('sCash').checked; save(); renderAll(); toast('Settings saved'); };
+  $('sSave').onclick=()=>{ S.title=$('sTitle').value.trim()||'Lodge Bar'; S.email=$('sEmail').value.trim(); S.w3key=$('sKey').value.trim(); S.cashCount=$('sCash').checked; save(); renderAll(); toast('Settings saved'); };
   $('bkOut').onclick=()=>{ const f=new File([JSON.stringify(S)],`lodge-till-backup-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'});
     const go=async()=>{ try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:'Till backup'}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
       const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; document.body.appendChild(a); a.click(); a.remove(); }; go(); };

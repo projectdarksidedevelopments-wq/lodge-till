@@ -179,7 +179,7 @@ function freshState(){
   return {
     title:'495 Lodge Bar',
     email:'croftjason@yahoo.co.uk',
-    w3key:'',
+    w3key:'02f9028a-ca34-4334-a618-4300a8a8480a',
     cashCount:true,
     items:DEFAULT_ITEMS.map((r,i)=>({id:'i'+i,cat:r[0],name:r[1],unit:r[2],price:r[3],active:true})),
     priceLog:[],
@@ -198,7 +198,7 @@ function newSession(){
 let S=load()||freshState();
 if(!S.session) S.session=newSession();
 if(!S.order) S.order=[];
-if(S.w3key===undefined) S.w3key='';
+if(!S.w3key) S.w3key='02f9028a-ca34-4334-a618-4300a8a8480a';
 
 // ---------- helpers ----------
 const $=id=>document.getElementById(id);

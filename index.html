@@ -563,6 +563,8 @@ let lock=null;
 async function wake(){ try{ if('wakeLock' in navigator&&document.visibilityState==='visible') lock=await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange',wake); wake();
 
+function fitH(){ document.body.style.height=window.innerHeight+'px'; }
+window.addEventListener('resize',fitH); fitH();
 renderAll();
 if('serviceWorker' in navigator && location.protocol==='https:'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}

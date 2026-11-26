@@ -330,7 +330,7 @@ function renderReport(){
   h+=cashBlock(sess,sum);
   h+=`<div class="card"><h2>Finish the night</h2>
     <button class="b ok" id="rSend" style="width:100%;margin-bottom:7px">Send report to ${esc(S.email||'email')}</button>
-    <div class="row" style="margin-bottom:7px"><button class="b" id="rShare">Share CSV</button><button class="b" id="rEmail">Email app</button></div>
+    <div class="row" style="margin-bottom:7px"><button class="b" id="rShare">Share CSV</button></div>
     <div class="row" style="margin-bottom:7px"><button class="b ghost" id="rVoid" ${sum.count?'':'disabled'}>Void last sale</button></div>
     <button class="b acc" id="rClose" style="width:100%">End session &amp; start new</button>
     <p class="muted">Send the report first. Ending the session saves it to history, adds it to Stock used, and clears the till for next time.</p></div>`;
@@ -345,7 +345,6 @@ function renderReport(){
           ct.onchange=()=>{ const p=toPence(ct.value); sess.counted=isNaN(p)?null:p; save(); renderReport(); }; }
   $('rSend').onclick=()=>sendDirect(sess);
   $('rShare').onclick=()=>shareCSV(sess);
-  $('rEmail').onclick=()=>emailReport(sess);
   $('rVoid').onclick=voidLastSale;
   $('rClose').onclick=closeSession;
   $('v-report').querySelectorAll('[data-resend]').forEach(b=>b.onclick=()=>{ const x=S.history.find(y=>y.id===b.dataset.resend); if(x) sendChooser(x); });
@@ -386,12 +385,12 @@ async function shareCSV(sess){
   try{
     if(navigator.canShare&&navigator.canShare({files:[file]})){
       await navigator.share({files:[file],title:`${S.title} report ${sess.id}`,text:reportText(sess)});
-      markSent(sess); return;
+      return;
     }
   }catch(e){ if(e&&e.name==='AbortError') return; }
   // fallback: download
   const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name; document.body.appendChild(a); a.click(); a.remove();
-  toast('CSV downloaded – attach it to an email'); markSent(sess);
+  toast('CSV downloaded');
 }
 function emailReport(sess){
   if(!S.email){ toast('Add the report email address in Settings'); }
@@ -414,9 +413,9 @@ async function sendDirect(sess){
   }catch(e){ toast('Not sent – no internet? Try again when you have signal'); if(btn){btn.disabled=false;btn.textContent='Send report';} }
 }
 function sendChooser(sess){
-  openSheet(`<h2>Send ${esc(sess.id)}</h2><button class="b ok" id="sc0" style="width:100%;margin-top:10px">Send report</button><div class="row" style="margin:10px 0"><button class="b" id="sc1">Share CSV</button><button class="b" id="sc2">Email report</button></div><button class="b ghost" style="width:100%" id="sc3">Close</button>`);
+  openSheet(`<h2>Send ${esc(sess.id)}</h2><button class="b ok" id="sc0" style="width:100%;margin-top:10px">Send report</button><div class="row" style="margin:10px 0"><button class="b" id="sc1">Share CSV</button></div><button class="b ghost" style="width:100%" id="sc3">Close</button>`);
   $('sc0').onclick=()=>{closeSheet();sendDirect(sess);};
-  $('sc1').onclick=()=>{closeSheet();shareCSV(sess);}; $('sc2').onclick=()=>{closeSheet();emailReport(sess);}; $('sc3').onclick=closeSheet;
+  $('sc1').onclick=()=>{closeSheet();shareCSV(sess);}; $('sc3').onclick=closeSheet;
 }
 function closeSession(){
   if(S.order.length){ toast('Finish or clear the current order first'); return; }
